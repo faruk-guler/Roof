@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="Description" content="ROOF - Simple and Powerful IP Address Management Software">
+    <title>ROOF</title>
+    
+    <!-- Local Fonts & FontAwesome -->
+    <link rel="stylesheet" href="css/fontawesome/all.min.css">
+    <link rel="stylesheet" href="css/fonts.css">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/style.css?v=go1">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+
+    <!-- Global JS Error Diagnostic -->
+    <script>
+        window.addEventListener('error', function(event) {
+            showGlobalError('JavaScript Error', event.message + '\nIn: ' + event.filename + ':' + event.lineno);
+        });
+        window.addEventListener('unhandledrejection', function(event) {
+            var reason = event.reason;
+            var details = reason ? (reason.stack || reason.message || reason) : 'Unknown Promise Rejection';
+            showGlobalError('Promise Error', details);
+        });
+        function showGlobalError(title, details) {
+            // Wait for DOM to load fully if not already
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', function() { displayError(title, details); });
+            } else {
+                displayError(title, details);
+            }
+        }
+        function displayError(title, details) {
+            var errorCard = document.getElementById('js-critical-error');
+            if (errorCard) return; // Prevent duplicates
+
+            errorCard = document.createElement('div');
+            errorCard.id = 'js-critical-error';
+            errorCard.style = 'position:fixed;top:20px;left:20px;right:20px;background:#151515;color:#c9190b;border:2px solid #c9190b;padding:24px;border-radius:3px;z-index:100000;box-shadow:0 10px 40px rgba(0,0,0,0.5);font-family:system-ui, -apple-system, sans-serif;';
+            errorCard.innerHTML = '<h3 style="margin-top:0;font-weight:600;display:flex;align-items:center;gap:10px;"><i class="fa fa-exclamation-triangle"></i> App Loading Issue: ' + title + '</h3>' +
+                '<p style="color:#d2d5d8;font-size:0.9rem;margin-bottom:10px;">The system encountered a client-side JavaScript error. Please perform a hard refresh or click the button below to clear the browser cache:</p>' +
+                '<pre style="background:#0f1215;color:#a0a5ab;padding:14px;border:1px solid #383b40;border-radius:3px;overflow-x:auto;font-family:monospace;font-size:0.85rem;white-space:pre-wrap;word-break:break-all;margin-bottom:20px;">' + details + '</pre>' +
+                '<button style="background:#0066cc;color:#ffffff;border:none;padding:10px 20px;border-radius:3px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:8px;" onclick="location.reload(true)"><i class="fa fa-sync"></i> Force Reload (Ctrl+F5)</button>';
+            document.body.appendChild(errorCard);
+        }
+    </script>
+</head>
+<body>
+
+    <!-- 0. APP INITIAL LOADER (Prevents White Screen) -->
+    <div id="app-loader" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #263238; color: #ffffff; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 99999; font-family: 'Inter', system-ui, sans-serif;">
+        <div style="margin-bottom: 16px;"><span class="roof-logo lg"><span class="roof-mark">︿</span>ROOF</span></div>
+        <div style="display: flex; align-items: center; gap: 12px; font-size: 1rem; color: rgba(255,255,255,0.7);">
+            <i class="fa fa-spinner fa-spin fa-lg" style="color: #ffffff;"></i> Loading...
+        </div>
+    </div>
+
+    <!-- 1. AUTH SECTION -->
+    <div class="auth-container" id="auth-section" style="display: none;">
+        <div class="auth-card">
+            <h1 class="auth-logo"><span class="roof-logo-plate"><span class="roof-logo lg"><span class="roof-mark">︿</span>ROOF</span></span></h1>
+            <p class="auth-subtitle">Enter your username and password to login</p>
+            <form id="login-form">
+                <div class="input-group">
+                    <label class="input-label" for="username-input">Username</label>
+                    <input type="text" id="username-input" class="form-input" placeholder="e.g. root" autocomplete="username" required autofocus>
+                </div>
+                <div class="input-group">
+                    <label class="input-label" for="password-input">Password</label>
+                    <input type="password" id="password-input" class="form-input" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="btn btn-block"><i class="fa fa-sign-in-alt"></i> Login</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. MAIN APP SECTION -->
+    <div class="app-container" id="main-section" style="display: none; flex-direction: column;">
+        <!-- vCenter-style global top bar -->
+        <header class="top-header">
+            <!-- Brand Logo (vSphere: mark tile leftmost, no hamburger) -->
+            <a href="#" class="brand-logo" data-view="dashboard" style="text-decoration: none; cursor: pointer;">
+                <span class="roof-logo"><span class="roof-mark">︿</span>ROOF</span>
+            </a>
+
+            <div class="vc-sep"></div>
+
+            <!-- vSphere "Menu" dropdown: main views live here, not in a burger -->
+            <div class="vc-menu-wrap" style="position: relative;">
+                <button class="vc-menu-btn" id="vc-menu-btn">Menu <i class="fa fa-caret-down"></i></button>
+                <div class="dropdown-menu" id="vc-menu-drop" style="display:none;position:absolute;left:0;top:100%;min-width:220px;margin-top:6px;overflow:hidden;">
+                    <a href="#" class="dropdown-item" data-view="dashboard" style="display:block;padding:10px 16px;font-size:0.9rem;text-decoration:none;border-bottom:1px solid var(--border-color);"><i class="fa fa-gauge-high fa-fw" style="margin-right:8px;"></i> Overview</a>
+                    <a href="#" class="dropdown-item" data-view="topology" style="display:block;padding:10px 16px;font-size:0.9rem;text-decoration:none;border-bottom:1px solid var(--border-color);"><i class="fa fa-network-wired fa-fw" style="margin-right:8px;"></i> Racks &amp; Cabling</a>
+                    <a href="#" class="dropdown-item" data-view="tags" style="display:block;padding:10px 16px;font-size:0.9rem;text-decoration:none;border-bottom:1px solid var(--border-color);"><i class="fa fa-tags fa-fw" style="margin-right:8px;"></i> Tags</a>
+                    <a href="#" class="dropdown-item" data-view="activity" style="display:block;padding:10px 16px;font-size:0.9rem;text-decoration:none;border-bottom:1px solid var(--border-color);"><i class="fa fa-clipboard-list fa-fw" style="margin-right:8px;"></i> Audit Log</a>
+                    <a href="#" class="dropdown-item" data-view="users" data-admin-only style="display:block;padding:10px 16px;font-size:0.9rem;text-decoration:none;border-bottom:1px solid var(--border-color);"><i class="fa fa-user-shield fa-fw" style="margin-right:8px;"></i> Users &amp; Roles</a>
+                    <a href="#" class="dropdown-item" data-view="settings" data-admin-only style="display:block;padding:10px 16px;font-size:0.9rem;text-decoration:none;border-bottom:1px solid var(--border-color);"><i class="fa fa-gear fa-fw" style="margin-right:8px;"></i> Settings</a>
+                    <a href="#" class="dropdown-item" data-view="sessions" data-admin-only style="display:block;padding:10px 16px;font-size:0.9rem;text-decoration:none;border-bottom:1px solid var(--border-color);"><i class="fa fa-user-clock fa-fw" style="margin-right:8px;"></i> Sessions</a>
+                    <a href="#" class="dropdown-item" data-view="about" style="display:block;padding:10px 16px;font-size:0.9rem;text-decoration:none;border-bottom:1px solid var(--border-color);"><i class="fa fa-circle-info fa-fw" style="margin-right:8px;"></i> About</a>
+                    <a href="#" class="dropdown-item" id="vc-menu-sidebar" style="display:block;padding:10px 16px;font-size:0.9rem;text-decoration:none;"><i class="fa fa-angles-left fa-fw" style="margin-right:8px;"></i> Toggle inventory panel</a>
+                </div>
+            </div>
+
+            <div class="vc-sep"></div>
+
+            <!-- Global inventory search -->
+            <div class="search-container">
+                <i class="fa fa-search search-icon"></i>
+                <input type="text" id="search-input" class="form-input search-input" placeholder="Search inventory...">
+            </div>
+
+            <!-- Right: Toolbar items -->
+            <div class="header-tools">
+                <!-- Notification centre (vCenter bell) -->
+                <div class="vc-bell-wrap" id="notif-wrap">
+                    <button class="ct-toolbar-btn" id="notif-btn" title="Notifications">
+                        <i class="fa-regular fa-bell"></i>
+                        <span class="vc-bell-count" id="notif-count" style="display:none;">0</span>
+                    </button>
+                    <div class="dropdown-menu" id="notif-menu" style="display:none;position:absolute;right:0;top:100%;min-width:340px;margin-top:8px;overflow:hidden;">
+                        <div class="vc-notif-head">
+                            <b>Notifications</b>
+                            <button class="btn btn-secondary" id="notif-mark-read" title="Mark everything as read">Mark all read</button>
+                        </div>
+                        <div class="vc-notif-list" id="notif-list"></div>
+                        <a href="#" class="vc-notif-all" id="notif-view-all"><i class="fa fa-list-ul fa-fw"></i> View all events</a>
+                    </div>
+                </div>
+
+                <!-- Theme Toggle -->
+                <button class="ct-toolbar-btn" id="theme-toggle-btn" title="Toggle Dark/Light Mode">
+                    <i class="fa-regular fa-moon"></i>
+                </button>
+
+                <!-- Session menu (avatar user chip) -->
+                <div class="ct-session-menu" id="header-user-menu-btn" style="position: relative;">
+                    <button class="userchip" title="Session">
+                        <span class="avatar active-useravatar">r</span>
+                        <b class="active-username">root</b>
+                        <i class="fa fa-caret-down" style="font-size: 0.75rem; opacity: 0.8;"></i>
+                    </button>
+                    <!-- Dropdown List -->
+                    <div class="dropdown-menu" id="user-dropdown-menu" style="display:none;position:absolute;right:0;top:100%;min-width:220px;margin-top:8px;overflow:hidden;">
+                        <div style="padding:12px 16px;font-size:0.8rem;color:var(--text-secondary);border-bottom:1px solid var(--border-color);background:var(--bg-panel-head);">
+                            Logged in as: <strong class="active-username" style="color:var(--text-primary);">root</strong>
+                        </div>
+                        <a href="#" class="dropdown-item" id="btn-change-password-modal" style="display:block;padding:12px 16px;text-decoration:none;font-size:0.9rem;border-bottom:1px solid var(--border-color);"><i class="fa fa-key fa-fw" style="margin-right:8px;"></i> Change Password</a>
+                        <a href="#" class="dropdown-item" id="btn-logout-header" style="display:block;padding:12px 16px;text-decoration:none;font-size:0.9rem;color:var(--color-offline);"><i class="fa fa-sign-out-alt fa-fw" style="margin-right:8px;"></i> Log out</a>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="app-body">
+            <!-- Inventory panel (vCenter-style tree) -->
+            <aside class="sidebar">
+                <!-- Inventory type tabs (vSphere icon row above the tree) -->
+                <div class="vc-sidetabs" id="sidebar-tabs">
+                    <button data-stab="all" class="on" title="Grouped inventory tree"><i class="fa fa-diagram-project"></i></button>
+                    <button data-stab="subnets" title="All subnets (flat list)"><i class="fa fa-sitemap"></i></button>
+                    <button data-stab="locations" title="Sites and locations"><i class="fa-regular fa-building"></i></button>
+                    <button data-stab="tags" title="Tags"><i class="fa fa-tags"></i></button>
+                </div>
+                <div class="side-head">
+                    <b>Inventory</b>
+                    <button class="side-head-btn" id="sidebar-collapse-btn" title="Collapse inventory"><i class="fa fa-angles-left"></i></button>
+                </div>
+
+                <div class="side-filter">
+                    <i class="fa fa-search"></i>
+                    <input type="text" id="sidebar-filter" placeholder="Filter inventory" autocomplete="off" spellcheck="false">
+                </div>
+
+                <div class="side-tree">
+                    <!-- Flat list target for the inventory type tabs -->
+                    <ul class="nav-menu" id="side-flat-root" style="display:none;"></ul>
+                    <!-- Inventory groups only: view navigation lives in the top-bar Menu -->
+                    <div class="ct-nav-group-label">Internal Subnets</div>
+                    <div id="sidebar-private-subnets-menu" style="display:flex;flex-direction:column;"></div>
+
+                    <div class="ct-nav-group-label">External Subnets</div>
+                    <div id="sidebar-public-subnets-menu" style="display:flex;flex-direction:column;"></div>
+                </div>
+
+            </aside>
+
+            <!-- Main Content Area -->
+            <main class="main-content">
+                <div id="content-area">
+                    <div class="app-content">
+            <!-- Dashboard View -->
+            <div class="view-section" id="view-dashboard" style="display: none; padding: 20px;">
+                <p>Welcome back! Select a subnet from the sidebar to view IP addresses or use the Search bar.</p>
+            </div>
+            
+            <div id="dashboard-child-subnets" style="display:none; margin-top:20px;">
+                <h3 style="margin-bottom: 10px; font-weight: 600; font-size: 1.1rem; color: var(--text-primary);">Child Subnets</h3>
+                <div class="ct-table-card">
+                    <table class="custom-table" id="child-subnets-table">
+                        <thead>
+                            <tr>
+                                <th>Subnet</th>
+                                <th>Name</th>
+                                <th>Tag</th>
+                                <th>Progress</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="child-subnets-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- 3. TOAST CONTAINER -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- 4. MODALS -->
+    <!-- Add/Edit Subnet Modal -->
+    <div class="modal-overlay" id="subnet-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">Add New Subnet</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="subnet-form">
+                <input type="hidden" id="sub-id">
+                <div class="modal-body">
+                    <div class="input-group">
+                        <label class="input-label" for="sub-address">IP Address</label>
+                        <input type="text" id="sub-address" class="form-input" placeholder="e.g. 192.168.1.0" required>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="sub-mask">CIDR Mask</label>
+                        <input type="number" id="sub-mask" class="form-input" min="1" max="32" placeholder="e.g. 24" required>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="sub-name">Subnet Name</label>
+                        <input type="text" id="sub-name" class="form-input" placeholder="e.g. Office Network" required>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="sub-desc">Description</label>
+                        <input type="text" id="sub-desc" class="form-input" placeholder="Brief info about the network...">
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="sub-parent">Master Subnet (Folder)</label>
+                        <select id="sub-parent" class="form-input">
+                            <option value="">-- None (Root Level) --</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="sub-location">Site / Location</label>
+                        <select id="sub-location" class="form-input">
+                            <option value="">-- Unassigned --</option>
+                        </select>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                        <div class="input-group">
+                            <label class="input-label" for="sub-tag">Tag</label>
+                            <select id="sub-tag" class="form-input">
+                                <option value="">-- No Tag --</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label class="input-label" for="sub-vrf">VRF</label>
+                            <input type="text" id="sub-vrf" class="form-input" placeholder="e.g. Default-VRF">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-close-modal">Cancel</button>
+                    <button type="submit" class="btn">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add/Edit IP Modal -->
+    <div class="modal-overlay" id="ip-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">Define IP Address</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="ip-form">
+                <input type="hidden" id="ip-id">
+                <input type="hidden" id="ip-subnet-id">
+                <div class="modal-body">
+                    <div class="input-group">
+                        <label class="input-label" for="ip-address">IP Address</label>
+                        <div style="display:flex;gap:8px;">
+                            <input type="text" id="ip-address" class="form-input" placeholder="e.g. 192.168.1.50" required style="flex-grow: 1;">
+                            <button type="button" class="btn btn-secondary" id="btn-suggest-ip" title="Suggest Free IP" style="padding: 12px 16px;"><i class="fa fa-wand-magic-sparkles"></i> Suggest</button>
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="ip-status">Status</label>
+                        <select id="ip-status" class="form-input">
+                            <option value="active">Active (Online)</option>
+                            <option value="reserved">Reserved</option>
+                            <option value="offline">Offline</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="ip-hostname">Hostname</label>
+                        <input type="text" id="ip-hostname" class="form-input" placeholder="e.g. switch-core-01">
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="ip-mac">MAC Address</label>
+                        <input type="text" id="ip-mac" class="form-input" placeholder="e.g. 00:11:22:33:44:55">
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="ip-desc">Description</label>
+                        <input type="text" id="ip-desc" class="form-input" placeholder="Purpose of use...">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-close-modal">Cancel</button>
+                    <button type="submit" class="btn">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- CSV Import Modal -->
+    <div class="modal-overlay" id="import-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">Import IPs from CSV</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="import-form" enctype="multipart/form-data">
+                <input type="hidden" id="import-subnet-id">
+                <div class="modal-body">
+                    <p style="font-size:0.9rem;color:var(--text-secondary);margin-bottom:20px;line-height:1.4;">
+                        Your CSV file must contain these columns:<br>
+                        <strong>IP Address, Status, Hostname, MAC Address, Description</strong><br>
+                        <span style="color:var(--color-reserved);font-size:0.8rem;">*The first row is considered the header and will be skipped.</span>
+                    </p>
+                    <div class="input-group">
+                        <label class="input-label" for="csv-file-input">Select CSV File</label>
+                        <input type="file" id="csv-file-input" name="csv_file" class="form-input" accept=".csv" required style="padding:8px;">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-close-modal">Cancel</button>
+                    <button type="submit" class="btn"><i class="fa fa-upload"></i> Import</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- SNMP Discovery Modal -->
+    <div class="modal-overlay" id="snmp-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">Device Discovery via SNMP</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="snmp-form">
+                <input type="hidden" id="snmp-subnet-id">
+                <div class="modal-body">
+                    <p style="font-size:0.9rem;color:var(--text-secondary);margin-bottom:20px;line-height:1.4;">
+                        Discovers active devices and MAC addresses via SNMP (ARP table) from your gateway router or switch.
+                    </p>
+                    <div class="input-group">
+                        <label class="input-label" for="snmp-router-ip">Device IP Address (Router/Gateway)</label>
+                        <input type="text" id="snmp-router-ip" class="form-input" placeholder="e.g. 192.168.1.1" required>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="snmp-community">SNMP Community Name</label>
+                        <input type="text" id="snmp-community" class="form-input" placeholder="e.g. public" value="public" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-close-modal">Cancel</button>
+                    <button type="submit" class="btn"><i class="fa fa-bolt"></i> Start Discovery</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Tag Modal -->
+    <div class="modal-overlay" id="tag-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title" id="tag-modal-title">Add New Tag</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="tag-form">
+                <input type="hidden" id="tag-id-input">
+                <div class="modal-body">
+                    <div class="input-group">
+                        <label class="input-label" for="tag-name-input">Tag Name</label>
+                        <input type="text" id="tag-name-input" class="form-input" placeholder="e.g. Production" required>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="tag-desc-input">Description</label>
+                        <input type="text" id="tag-desc-input" class="form-input" placeholder="Optional details...">
+                    </div>
+                    <div class="input-group" style="margin-top:15px;margin-bottom:0;">
+                        <label class="input-label">Assign Subnets (Networks)</label>
+                        <div id="tag-subnets-checklist" style="max-height:140px;overflow-y:auto;border:1px solid var(--border-color);border-radius:4px;padding:8px;background:var(--bg-panel);">
+                            <!-- Subnets checkboxes generated dynamically -->
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-close-modal">Cancel</button>
+                    <button type="submit" class="btn">Save Tag</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Password Modal -->
+    <div class="modal-overlay" id="password-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">Change Password</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="modal-password-form">
+                <div class="modal-body">
+                    <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 15px;">Note: This action updates the password of the currently logged-in account.</p>
+                    <div class="input-group">
+                        <label class="input-label" for="old-pass-modal">Current Password</label>
+                        <input type="password" id="old-pass-modal" class="form-input" required>
+                    </div>
+                    <div class="input-group" style="margin-bottom:0;">
+                        <label class="input-label" for="new-pass-modal">New Password</label>
+                        <input type="password" id="new-pass-modal" class="form-input" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-close-modal">Cancel</button>
+                    <button type="submit" class="btn"><i class="fa fa-key"></i> Update Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- User Modal -->
+    <div class="modal-overlay" id="user-modal">
+        <div class="modal" style="max-width: 440px;">
+            <div class="modal-header">
+                <h3 class="modal-title" id="user-modal-title">Add User</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="user-form">
+                <input type="hidden" id="user-id">
+                <div class="modal-body">
+                    <div class="input-group">
+                        <label class="input-label" for="user-name-input">Username</label>
+                        <input type="text" id="user-name-input" class="form-input" placeholder="e.g. operator" pattern="[A-Za-z0-9_.-]+" minlength="2" maxlength="32" autocomplete="off" required>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="user-pass-input">Password</label>
+                        <input type="password" id="user-pass-input" class="form-input" placeholder="Min. 6 characters" autocomplete="new-password">
+                        <p id="user-pass-hint" style="display:none;font-size:0.8rem;color:var(--text-secondary);margin-top:4px;">Leave blank to keep the current password.</p>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="user-role-input">Role</label>
+                        <select id="user-role-input" class="form-input">
+                            <option value="admin">Root (full access)</option>
+                            <option value="readonly" selected>Read-Only</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-close-modal">Cancel</button>
+                    <button type="submit" class="btn"><i class="fa fa-save"></i> Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Topology: Location Modal -->
+    <div class="modal-overlay" id="location-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title" id="location-modal-title">Add Location</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="location-form">
+                <input type="hidden" id="loc-id">
+                <div class="modal-body">
+                    <div class="input-group">
+                        <label class="input-label" for="loc-name">Name</label>
+                        <input type="text" id="loc-name" class="form-input" placeholder="e.g. Head Office / 1st Floor / System Room" required>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="loc-type">Type</label>
+                        <select id="loc-type" class="form-input">
+                            <option value="site">Location (Site)</option>
+                            <option value="floor">Floor</option>
+                            <option value="room">Room</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="loc-parent">Parent Location</label>
+                        <select id="loc-parent" class="form-input">
+                            <option value="">-- None (Root Level) --</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="loc-desc">Description</label>
+                        <input type="text" id="loc-desc" class="form-input" placeholder="Optional details...">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-close-modal">Cancel</button>
+                    <button type="submit" class="btn">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Topology: Rack Modal -->
+    <div class="modal-overlay" id="rack-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title" id="rack-modal-title">Add Rack</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="rack-form">
+                <input type="hidden" id="rack-id">
+                <div class="modal-body">
+                    <div class="input-group">
+                        <label class="input-label" for="rack-name">Rack Name</label>
+                        <input type="text" id="rack-name" class="form-input" placeholder="e.g. Cabinet 1" required>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="rack-location">Location (Room)</label>
+                        <select id="rack-location" class="form-input" required></select>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="rack-u-height">Height (U)</label>
+                        <input type="number" id="rack-u-height" class="form-input" min="1" max="60" value="42" required>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="rack-desc">Description</label>
+                        <input type="text" id="rack-desc" class="form-input" placeholder="Optional details...">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-close-modal">Cancel</button>
+                    <button type="submit" class="btn">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Topology: Device Modal -->
+    <div class="modal-overlay" id="device-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title" id="device-modal-title">Add Device</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="device-form">
+                <input type="hidden" id="dev-id">
+                <input type="hidden" id="dev-ip-id">
+                <div class="modal-body">
+                    <div class="input-group">
+                        <label class="input-label" for="dev-name">Device Name</label>
+                        <input type="text" id="dev-name" class="form-input" placeholder="e.g. Core Switch" required>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                        <div class="input-group">
+                            <label class="input-label" for="dev-type">Type</label>
+                            <select id="dev-type" class="form-input">
+                                <option value="switch">Switch</option>
+                                <option value="router">Router</option>
+                                <option value="firewall">Firewall</option>
+                                <option value="server">Server</option>
+                                <option value="storage">Storage</option>
+                                <option value="ups">UPS</option>
+                                <option value="patch_panel">Patch Panel</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label class="input-label" for="dev-rack">Rack</label>
+                            <select id="dev-rack" class="form-input">
+                                <option value="">-- Unplaced --</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
+                        <div class="input-group">
+                            <label class="input-label" for="dev-u-start">U Position</label>
+                            <input type="number" id="dev-u-start" class="form-input" min="1" max="60" placeholder="e.g. 40">
+                        </div>
+                        <div class="input-group">
+                            <label class="input-label" for="dev-u-size">Size (U)</label>
+                            <input type="number" id="dev-u-size" class="form-input" min="1" max="42" value="1">
+                        </div>
+                        <div class="input-group">
+                            <label class="input-label" for="dev-port-count">Port Count</label>
+                            <input type="number" id="dev-port-count" class="form-input" min="0" max="256" value="0" title="Auto-creates numbered ports on new devices">
+                        </div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                        <div class="input-group">
+                            <label class="input-label" for="dev-model">Model</label>
+                            <input type="text" id="dev-model" class="form-input" placeholder="e.g. Cisco C9300">
+                        </div>
+                        <div class="input-group">
+                            <label class="input-label" for="dev-serial">Serial No</label>
+                            <input type="text" id="dev-serial" class="form-input" placeholder="Optional">
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="dev-ip-search">Linked IP (IPAM)</label>
+                        <input type="text" id="dev-ip-search" class="form-input" placeholder="Type to search IP or hostname..." autocomplete="off">
+                        <div id="dev-ip-results" style="display:none;max-height:140px;overflow-y:auto;border:1px solid var(--border-color);border-radius:4px;margin-top:4px;background:var(--bg-panel);"></div>
+                        <div id="dev-ip-selected" style="font-size:0.8rem;color:var(--text-secondary);margin-top:4px;"></div>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="dev-snmp-community">SNMP Community (optional)</label>
+                        <input type="text" id="dev-snmp-community" class="form-input" placeholder="Leave empty to use global setting">
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="dev-desc">Description</label>
+                        <input type="text" id="dev-desc" class="form-input" placeholder="Optional details...">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-close-modal">Cancel</button>
+                    <button type="submit" class="btn">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Topology: Port Modal -->
+    <div class="modal-overlay" id="port-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title" id="port-modal-title">Add Port</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="port-form">
+                <input type="hidden" id="port-id">
+                <input type="hidden" id="port-device-id">
+                <div class="modal-body">
+                    <div class="input-group">
+                        <label class="input-label" for="port-name">Port Name</label>
+                        <input type="text" id="port-name" class="form-input" placeholder="e.g. Gi1/0/1 or 25" required>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="port-type">Port Type</label>
+                        <select id="port-type" class="form-input">
+                            <option value="rj45">RJ45 (Copper)</option>
+                            <option value="sfp">SFP</option>
+                            <option value="sfp+">SFP+</option>
+                            <option value="console">Console</option>
+                            <option value="power">Power</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="port-desc">Description</label>
+                        <input type="text" id="port-desc" class="form-input" placeholder="Optional details...">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-close-modal">Cancel</button>
+                    <button type="submit" class="btn">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Topology: Cable Link Modal -->
+    <div class="modal-overlay" id="link-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">Connect Cable</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="link-form">
+                <input type="hidden" id="link-port-a">
+                <div class="modal-body">
+                    <div class="input-group">
+                        <label class="input-label">Source Port</label>
+                        <div id="link-source-label" style="padding:10px 14px;border:1px solid var(--border-color);border-radius:4px;background:var(--bg-panel);font-size:0.9rem;color:var(--text-primary);"></div>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="link-device-b">Target Device</label>
+                        <select id="link-device-b" class="form-input" required></select>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="link-port-b">Target Port (free)</label>
+                        <select id="link-port-b" class="form-input" required></select>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="link-cable-type">Cable Type</label>
+                        <select id="link-cable-type" class="form-input">
+                            <option value="data">Data</option>
+                            <option value="mgmt">Management</option>
+                            <option value="fiber">Fiber</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label" for="link-desc">Description</label>
+                        <input type="text" id="link-desc" class="form-input" placeholder="Optional label, e.g. uplink">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-close-modal">Cancel</button>
+                    <button type="submit" class="btn"><i class="fa fa-plug"></i> Connect</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Topology: LLDP Discovery Modal -->
+    <div class="modal-overlay" id="discover-modal">
+        <div class="modal" style="max-width:640px;">
+            <div class="modal-header">
+                <h3 class="modal-title" id="discover-modal-title">LLDP Discovery</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:12px;line-height:1.4;">
+                    Cable suggestions from the device's LLDP neighbor table. Fully matched, free port pairs are pre-selected; review and apply.
+                </p>
+                <div id="discover-results" style="max-height:260px;overflow-y:auto;border:1px solid var(--border-color);border-radius:4px;"></div>
+                <div id="discover-fdb-wrap" style="display:none;margin-top:14px;">
+                    <label class="input-label">Endpoint MAC matches (bridge FDB → IPAM)</label>
+                    <div id="discover-fdb" style="max-height:160px;overflow-y:auto;border:1px solid var(--border-color);border-radius:4px;"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-close-modal">Cancel</button>
+                <button type="button" class="btn" id="btn-apply-discovered"><i class="fa fa-plug"></i> Apply Selected</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Client-side App JS -->
+    <script type="module" src="js/main.js?v=go1"></script>
+</body>
+</html>
