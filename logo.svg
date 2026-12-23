@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 64" width="220" height="64">
-    <rect width="220" height="64" rx="6" fill="#263238"/>
-    <path d="M20 41 L38 23 L56 41" fill="none" stroke="#ee0000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="72" y="41" font-family="Helvetica, Arial, sans-serif" font-weight="400" font-size="26" letter-spacing="2" fill="#e6e9ea">ROOF</text>
-</svg>
