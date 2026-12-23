@@ -1,0 +1,33 @@
+# Database: holds password hashes and SNMP communities
+*.sqlite
+*.sqlite-*
+*.sqlite.*
+*.db
+
+# TLS certificates and private keys
+*.pem
+*.key
+*.crt
+*.cer
+*.pfx
+*.p12
+
+# Build output
+*.exe
+*.exe~
+/ROOF
+/fantom
+
+# Test output
+*.test
+*.out
+
+# Review notes with security details
+/rapor.md
+
+# Logs, editor and OS files
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
